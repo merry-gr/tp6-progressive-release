@@ -53,7 +53,7 @@ jobs:
           python app.py --env "review/${{ github.head_ref }}" --sha "${{ github.sha }}" > review_site/index.html
       - uses: actions/upload-artifact@v4
         with:
-          name: review-${{ github.head_ref }}
+          name: review-preview
           path: review_site/
 
   deploy-staging:
