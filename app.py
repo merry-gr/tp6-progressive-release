@@ -3,9 +3,9 @@ import os
 from datetime import datetime, timezone
 
 # Change these values during the lab to simulate new releases
-APP_VERSION = "2.0.0"
-BANNER_TEXT = "Release 2.0 - Dark Emerald Theme"
-THEME_COLOR = "#059669"  # Green
+APP_VERSION = "2.1.0-BROKEN"
+BANNER_TEXT = "CRITICAL BUG IN PRODUCTION!"
+THEME_COLOR = "#dc2626"  # Red
 
 def generate_html(env_name: str, commit_sha: str) -> str:
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
