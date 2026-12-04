@@ -1,0 +1,100 @@
+name: Progressive Release Pipeline (TP6)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-${{ github.ref }}"
+  cancel-in-progress: false
+
+jobs:
+  build-site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate Python syntax and generate base build
+        run: |
+          python -m py_compile app.py
+          mkdir -p build_output
+          python app.py --env "build-artifact" --sha "${{ github.sha }}" > build_output/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: base-site
+          path: build_output/
+          retention-days: 1
+
+  deploy-review:
+    if: github.event_name == 'pull_request'
+    needs: build-site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: base-site
+          path: build_output/
+      - name: Generate Review preview page
+        run: |
+          mkdir -p review_site
+          python app.py --env "review/${{ github.head_ref }}" --sha "${{ github.sha }}" > review_site/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-${{ github.head_ref }}
+          path: review_site/
+
+  deploy-staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build-site
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate Staging page
+        run: |
+          mkdir -p staging_site
+          python app.py --env "staging" --sha "${{ github.sha }}" > staging_site/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-site
+          path: staging_site/
+
+  deploy-production:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate Production page
+        run: |
+          mkdir -p public
+          python app.py --env "production" --sha "${{ github.sha }}" > public/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: 'public'
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
